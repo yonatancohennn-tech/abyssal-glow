@@ -13,6 +13,6 @@ A short 3D submarine game in raw WebGL. Steer through a glowing cave, collect pe
 - P: pause
 - Touch: drag on the left side to steer, tap Sonar
 
-[Watch the trailer](trailer.mp4)
+[Watch the trailer](https://youtu.be/GfjXjt_VQ3c)
 
 By Yonatan Cohen.
