@@ -1,0 +1,2287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Abyssal Glow — Bioluminescent Cave 3D</title>
+<style>
+  :root {
+    --bg-deep: #020813;
+    --glass-bg: rgba(6, 18, 36, 0.72);
+    --glass-border: rgba(64, 224, 255, 0.25);
+    --cyan: #38f2ff;
+    --teal: #14b8a6;
+    --gold: #ffd166;
+    --magenta: #ff4d94;
+    --danger: #ff4d6d;
+    --text-main: #e6f7ff;
+    --text-muted: #8ab4cc;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-deep);
+    color: var(--text-main);
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    touch-action: none;
+  }
+
+  #glCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+  }
+
+  /* Vignette & Damage Flash */
+  #damageFlash {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background: radial-gradient(circle, transparent 45%, rgba(255, 40, 85, 0.65) 100%);
+    opacity: 0;
+    transition: opacity 0.15s ease-out;
+  }
+
+  /* UI Root */
+  #uiRoot {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .interactive {
+    pointer-events: auto;
+  }
+
+  /* Glassmorphism Panels */
+  .glass {
+    background: var(--glass-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--glass-border);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+
+  /* HUD Top Bar */
+  #hud {
+    display: none;
+    width: 100%;
+    padding: 12px 16px;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .hud-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .hud-pill {
+    padding: 6px 12px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+  }
+
+  .hud-label {
+    color: var(--text-muted);
+    font-size: 11px;
+    text-transform: uppercase;
+    font-weight: 700;
+  }
+
+  .hud-val {
+    color: #fff;
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hud-val.gold { color: var(--gold); text-shadow: 0 0 10px rgba(255, 209, 102, 0.45); }
+  .hud-val.cyan { color: var(--cyan); text-shadow: 0 0 10px rgba(56, 242, 255, 0.45); }
+
+  #comboBadge {
+    background: linear-gradient(135deg, #ffd166, #ff8c42);
+    color: #061224;
+    font-weight: 800;
+    font-size: 12px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    display: none;
+    animation: pop 0.25s ease-out;
+  }
+
+  @keyframes pop {
+    0% { transform: scale(0.6); }
+    70% { transform: scale(1.18); }
+    100% { transform: scale(1); }
+  }
+
+  /* Hull Hearts */
+  .hull-hearts {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+  }
+
+  .heart {
+    width: 18px;
+    height: 18px;
+    transition: transform 0.25s, opacity 0.25s;
+    filter: drop-shadow(0 0 6px rgba(56, 242, 255, 0.7));
+  }
+
+  .heart.lost {
+    opacity: 0.2;
+    transform: scale(0.8);
+    filter: none;
+  }
+
+  /* Sonar Bar */
+  .sonar-bar-wrap {
+    width: 72px;
+    height: 7px;
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  #sonarBarFill {
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, var(--teal), var(--cyan));
+    box-shadow: 0 0 8px var(--cyan);
+    transition: width 0.08s linear;
+  }
+
+  /* Small Icon Buttons in HUD */
+  .icon-btn {
+    border: 1px solid var(--glass-border);
+    background: var(--glass-bg);
+    color: var(--text-main);
+    border-radius: 12px;
+    padding: 7px 11px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    transition: transform 0.12s, background 0.15s, border-color 0.15s;
+  }
+
+  .icon-btn:hover {
+    background: rgba(20, 52, 88, 0.85);
+    border-color: var(--cyan);
+  }
+
+  .icon-btn:active {
+    transform: scale(0.93);
+  }
+
+  .fps-badge {
+    font-size: 11px;
+    color: var(--text-muted);
+    padding: 5px 9px;
+    border-radius: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Overlays (Start, Pause, Game Over) */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: radial-gradient(circle at center, rgba(2, 12, 28, 0.35), rgba(2, 8, 19, 0.78));
+    transition: opacity 0.25s ease;
+  }
+
+  .overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+    display: none;
+  }
+
+  .card {
+    width: 100%;
+    max-width: 440px;
+    border-radius: 24px;
+    padding: 26px 24px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    max-height: 92vh;
+    overflow-y: auto;
+  }
+
+  .card-top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .game-title {
+    font-size: clamp(28px, 6vw, 38px);
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    background: linear-gradient(135deg, #ffffff 10%, var(--cyan) 55%, var(--teal) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: 0 0 30px rgba(56, 242, 255, 0.35);
+    line-height: 1.15;
+  }
+
+  .game-subtitle {
+    color: var(--text-muted);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+
+  .btn-primary {
+    border: none;
+    border-radius: 16px;
+    padding: 14px 22px;
+    font-size: 16px;
+    font-weight: 800;
+    color: #031120;
+    background: linear-gradient(135deg, #5ef6ff, #14b8a6);
+    box-shadow: 0 6px 24px rgba(56, 242, 255, 0.4);
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+
+  .btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 30px rgba(56, 242, 255, 0.55);
+  }
+
+  .btn-primary:active {
+    transform: scale(0.97);
+  }
+
+  .btn-secondary {
+    border: 1px solid var(--glass-border);
+    border-radius: 14px;
+    padding: 11px 18px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-main);
+    background: rgba(15, 38, 66, 0.65);
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, transform 0.12s;
+  }
+
+  .btn-secondary:hover {
+    background: rgba(25, 62, 102, 0.85);
+    border-color: var(--cyan);
+  }
+
+  .btn-secondary:active {
+    transform: scale(0.97);
+  }
+
+  /* Quality Selector */
+  .setting-row {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    text-align: start;
+  }
+
+  .setting-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+  }
+
+  .seg-group {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+
+  .seg-btn {
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-muted);
+    border-radius: 10px;
+    padding: 8px 4px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .seg-btn.active {
+    background: rgba(56, 242, 255, 0.2);
+    border-color: var(--cyan);
+    color: #fff;
+    box-shadow: 0 0 12px rgba(56, 242, 255, 0.25);
+  }
+
+  .controls-hint {
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 14px;
+    padding: 10px 12px;
+    font-size: 12px;
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .stat-box {
+    background: rgba(0, 0, 0, 0.28);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .stat-box .val {
+    font-size: 20px;
+    font-weight: 800;
+    color: #fff;
+  }
+
+  .new-best-banner {
+    background: linear-gradient(90deg, rgba(255, 209, 102, 0.18), rgba(255, 140, 66, 0.28), rgba(255, 209, 102, 0.18));
+    border: 1px solid rgba(255, 209, 102, 0.5);
+    color: var(--gold);
+    border-radius: 12px;
+    padding: 8px 12px;
+    font-weight: 800;
+    font-size: 14px;
+    display: none;
+  }
+
+  /* Touch Controls */
+  #touchControls {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 12;
+    pointer-events: none;
+  }
+
+  #joystickZone {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 55%;
+    height: 65%;
+    pointer-events: auto;
+    touch-action: none;
+  }
+
+  #joyBase {
+    position: absolute;
+    width: 112px;
+    height: 112px;
+    border-radius: 50%;
+    border: 2px solid rgba(56, 242, 255, 0.45);
+    background: rgba(6, 24, 46, 0.35);
+    box-shadow: 0 0 20px rgba(56, 242, 255, 0.2);
+    transform: translate(-50%, -50%);
+    opacity: 0.45;
+    left: 88px;
+    bottom: 42px;
+    pointer-events: none;
+    transition: opacity 0.15s;
+  }
+
+  #joyThumb {
+    position: absolute;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #9bf8ff, #14b8a6);
+    box-shadow: 0 0 16px rgba(56, 242, 255, 0.7);
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  #touchRightBtns {
+    position: absolute;
+    right: 20px;
+    bottom: 28px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 14px;
+    pointer-events: auto;
+  }
+
+  #touchSonarBtn {
+    width: 78px;
+    height: 78px;
+    border-radius: 50%;
+    border: 2px solid var(--cyan);
+    background: radial-gradient(circle at 30% 30%, rgba(56, 242, 255, 0.35), rgba(6, 24, 46, 0.78));
+    color: #fff;
+    font-weight: 800;
+    font-size: 13px;
+    box-shadow: 0 0 24px rgba(56, 242, 255, 0.4);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    transition: transform 0.1s, opacity 0.15s;
+  }
+
+  #touchSonarBtn:active {
+    transform: scale(0.9);
+  }
+
+  #touchSonarBtn.cooldown {
+    opacity: 0.5;
+    border-color: rgba(255, 255, 255, 0.25);
+    box-shadow: none;
+  }
+
+  @media (max-width: 640px) {
+    #hud { padding: 8px 10px; gap: 6px; }
+    .hud-pill { padding: 5px 9px; font-size: 12px; gap: 6px; }
+    .hud-val { font-size: 13px; }
+    .card { padding: 20px 18px; }
+  }
+</style>
+<meta name="description" content="A short 3D submarine game in the browser: steer through a glowing cave, collect pearls and avoid jellyfish."><link rel="canonical" href="https://yonatancohennn-tech.github.io/abyssal-glow/"><meta property="og:title" content="Abyssal Glow"><meta property="og:description" content="A short 3D submarine game in the browser: steer through a glowing cave, collect pearls and avoid jellyfish."><meta property="og:image" content="https://yonatancohennn-tech.github.io/abyssal-glow/preview.jpg"><link rel="icon" href="icon.svg" type="image/svg+xml">
+</head>
+<body>
+
+<canvas id="glCanvas"></canvas>
+<div id="damageFlash"></div>
+
+<div id="uiRoot">
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-group">
+      <div class="hud-pill glass">
+        <span class="hud-label" data-i18n="score">SCORE</span>
+        <span class="hud-val gold" id="hudScore">0</span>
+        <span id="comboBadge">x2</span>
+      </div>
+      <div class="hud-pill glass">
+        <span class="hud-label" data-i18n="best">BEST</span>
+        <span class="hud-val" id="hudBest">0</span>
+      </div>
+      <div class="hud-pill glass">
+        <span class="hud-label" data-i18n="depth">DEPTH</span>
+        <span class="hud-val cyan" id="hudDepth">0m</span>
+      </div>
+    </div>
+
+    <div class="hud-group">
+      <div class="hud-pill glass">
+        <span class="hud-label" data-i18n="hull">HULL</span>
+        <div class="hull-hearts" id="hudHull"></div>
+      </div>
+      <div class="hud-pill glass interactive" id="hudSonarPill" style="cursor:pointer;" title="Sonar (Space)">
+        <span class="hud-label" data-i18n="sonar">SONAR</span>
+        <div class="sonar-bar-wrap"><div id="sonarBarFill"></div></div>
+      </div>
+      <div class="fps-badge glass" id="hudFps">60 FPS · HIGH</div>
+      <button class="icon-btn interactive" id="hudMuteBtn" aria-label="Mute">🔊</button>
+      <button class="icon-btn interactive" id="hudLangBtn">עב</button>
+      <button class="icon-btn interactive" id="hudPauseBtn" aria-label="Pause">⏸</button>
+    </div>
+  </div>
+
+  <!-- Touch Controls -->
+  <div id="touchControls">
+    <div id="joystickZone">
+      <div id="joyBase"><div id="joyThumb"></div></div>
+    </div>
+    <div id="touchRightBtns">
+      <button id="touchSonarBtn">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/>
+        </svg>
+        <span data-i18n="sonar">SONAR</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Start Screen Overlay -->
+<div id="startOverlay" class="overlay">
+  <div class="card glass interactive">
+    <div class="card-top-bar">
+      <button class="icon-btn" id="startMuteBtn">🔊 <span data-i18n="soundOn">Sound On</span></button>
+      <button class="icon-btn" id="startLangBtn">EN / עב</button>
+    </div>
+    <div>
+      <h1 class="game-title" data-i18n="title">ABYSSAL GLOW</h1>
+      <p class="game-subtitle" data-i18n="subtitle">Steer your glowing submarine through a bioluminescent cave. Collect pearls, pulse your sonar, and evade jellyfish & currents.</p>
+    </div>
+    <div class="hud-pill glass" style="justify-content:center;">
+      <span class="hud-label" data-i18n="best">BEST</span>
+      <span class="hud-val gold" id="startBest">0</span>
+    </div>
+    <div class="setting-row">
+      <span class="setting-label" data-i18n="quality">QUALITY</span>
+      <div class="seg-group" id="startQualityGroup">
+        <button class="seg-btn active" data-q="auto" data-i18n="qAuto">Auto</button>
+        <button class="seg-btn" data-q="low" data-i18n="qLow">Low</button>
+        <button class="seg-btn" data-q="medium" data-i18n="qMed">Med</button>
+        <button class="seg-btn" data-q="high" data-i18n="qHigh">High</button>
+      </div>
+    </div>
+    <div class="controls-hint" data-i18n="controlsHint">
+      WASD / Arrows: Steer · Space: Sonar Pulse · P: Pause<br>Mobile: Drag left side to steer · Tap Sonar button
+    </div>
+    <button class="btn-primary" id="startBtn" data-i18n="startGame">DIVE IN</button>
+  </div>
+</div>
+
+<!-- Pause Overlay -->
+<div id="pauseOverlay" class="overlay hidden">
+  <div class="card glass interactive">
+    <div class="card-top-bar">
+      <button class="icon-btn" id="pauseMuteBtn">🔊 <span data-i18n="soundOn">Sound On</span></button>
+      <button class="icon-btn" id="pauseLangBtn">EN / עב</button>
+    </div>
+    <h2 class="game-title" style="font-size:28px;" data-i18n="paused">PAUSED</h2>
+    <div class="setting-row">
+      <span class="setting-label" data-i18n="quality">QUALITY</span>
+      <div class="seg-group" id="pauseQualityGroup">
+        <button class="seg-btn" data-q="auto" data-i18n="qAuto">Auto</button>
+        <button class="seg-btn" data-q="low" data-i18n="qLow">Low</button>
+        <button class="seg-btn" data-q="medium" data-i18n="qMed">Med</button>
+        <button class="seg-btn" data-q="high" data-i18n="qHigh">High</button>
+      </div>
+    </div>
+    <button class="btn-primary" id="resumeBtn" data-i18n="resume">RESUME</button>
+    <button class="btn-secondary" id="restartBtn" data-i18n="restart">RESTART</button>
+  </div>
+</div>
+
+<!-- Game Over Overlay -->
+<div id="gameOverOverlay" class="overlay hidden">
+  <div class="card glass interactive">
+    <h2 class="game-title" style="font-size:30px;" data-i18n="gameOver">HULL BREACHED</h2>
+    <div class="new-best-banner" id="newBestBanner" data-i18n="newHighScore">★ NEW HIGH SCORE! ★</div>
+    <div class="stats-grid">
+      <div class="stat-box">
+        <span class="hud-label" data-i18n="score">SCORE</span>
+        <span class="val" id="goScore" style="color:var(--gold);">0</span>
+      </div>
+      <div class="stat-box">
+        <span class="hud-label" data-i18n="best">BEST</span>
+        <span class="val" id="goBest">0</span>
+      </div>
+      <div class="stat-box">
+        <span class="hud-label" data-i18n="pearls">PEARLS</span>
+        <span class="val" id="goPearls" style="color:var(--cyan);">0</span>
+      </div>
+      <div class="stat-box">
+        <span class="hud-label" data-i18n="depth">DEPTH</span>
+        <span class="val" id="goDepth">0m</span>
+      </div>
+    </div>
+    <button class="btn-primary" id="playAgainBtn" data-i18n="playAgain">PLAY AGAIN</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ============================================================================
+   * 1. BILINGUAL I18N (ENGLISH & HEBREW)
+   * ========================================================================== */
+  const I18N = {
+    en: {
+      title: 'ABYSSAL GLOW',
+      subtitle: 'Steer your glowing submarine through a bioluminescent cave. Collect pearls, pulse your sonar, and evade jellyfish & currents.',
+      startGame: 'DIVE IN',
+      paused: 'PAUSED',
+      resume: 'RESUME',
+      restart: 'RESTART',
+      gameOver: 'HULL BREACHED',
+      newHighScore: '★ NEW HIGH SCORE! ★',
+      playAgain: 'PLAY AGAIN',
+      score: 'SCORE',
+      best: 'BEST',
+      depth: 'DEPTH',
+      hull: 'HULL',
+      sonar: 'SONAR',
+      pearls: 'PEARLS',
+      quality: 'QUALITY',
+      qAuto: 'Auto',
+      qLow: 'Low',
+      qMed: 'Med',
+      qHigh: 'High',
+      soundOn: 'Sound On',
+      soundOff: 'Muted',
+      controlsHint: 'WASD / Arrows: Steer · Space: Sonar Pulse · P: Pause<br>Mobile: Drag left side to steer · Tap Sonar button',
+      langToggle: 'עב'
+    },
+    he: {
+      title: 'זוהר המעמקים',
+      subtitle: 'נווטו את הצוללת הזוהרת במערה תת-ימית מרהיבה. אספו פנינים, הפעילו סונאר והימנעו ממדוזות וזרמים חזקים.',
+      startGame: 'צלילה למערה',
+      paused: 'השהיה',
+      resume: 'המשך',
+      restart: 'התחל מחדש',
+      gameOver: 'הצוללת נפגעה',
+      newHighScore: '★ שיא חדש! ★',
+      playAgain: 'שחק שוב',
+      score: 'ניקוד',
+      best: 'שיא',
+      depth: 'עומק',
+      hull: 'שריון',
+      sonar: 'סונאר',
+      pearls: 'פנינים',
+      quality: 'איכות גרפית',
+      qAuto: 'אוטומטי',
+      qLow: 'נמוכה',
+      qMed: 'בינונית',
+      qHigh: 'גבוהה',
+      soundOn: 'צליל פעיל',
+      soundOff: 'מושתק',
+      controlsHint: 'חצים / WASD: ניווט · רווח: פעימת סונאר · P: השהיה<br>מובייל: גרירה בצד שמאל לניווט · כפתור סונאר מימין',
+      langToggle: 'EN'
+    }
+  };
+
+  let currentLang = localStorage.getItem('abyssal_lang') || 'en';
+  if (!I18N[currentLang]) currentLang = 'en';
+
+  function applyLanguage() {
+    const dict = I18N[currentLang];
+    const isRTL = currentLang === 'he';
+    document.documentElement.lang = currentLang;
+    document.getElementById('uiRoot').dir = isRTL ? 'rtl' : 'ltr';
+    document.getElementById('startOverlay').dir = isRTL ? 'rtl' : 'ltr';
+    document.getElementById('pauseOverlay').dir = isRTL ? 'rtl' : 'ltr';
+    document.getElementById('gameOverOverlay').dir = isRTL ? 'rtl' : 'ltr';
+
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      const key = el.getAttribute('data-i18n');
+      if (dict[key] !== undefined) {
+        if (key === 'controlsHint') el.innerHTML = dict[key];
+        else el.textContent = dict[key];
+      }
+    });
+    document.getElementById('hudLangBtn').textContent = dict.langToggle;
+    updateMuteUI();
+    localStorage.setItem('abyssal_lang', currentLang);
+  }
+
+  function toggleLanguage() {
+    currentLang = currentLang === 'en' ? 'he' : 'en';
+    applyLanguage();
+  }
+
+  /* ============================================================================
+   * 2. PROCEDURAL WEB AUDIO SYNTHESIZER
+   * ========================================================================== */
+  class SoundEngine {
+    constructor() {
+      this.ctx = null;
+      this.muted = localStorage.getItem('abyssal_muted') === '1';
+      this.master = null;
+      this.droneStarted = false;
+      this.lastWhoosh = 0;
+    }
+
+    init() {
+      if (this.ctx) {
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        return;
+      }
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      this.ctx = new AudioCtx();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = this.muted ? 0 : 0.75;
+      this.master.connect(this.ctx.destination);
+      this.startAmbientDrone();
+    }
+
+    setMuted(m) {
+      this.muted = m;
+      localStorage.setItem('abyssal_muted', m ? '1' : '0');
+      if (this.master && this.ctx) {
+        this.master.gain.setTargetAtTime(m ? 0 : 0.75, this.ctx.currentTime, 0.06);
+      }
+    }
+
+    startAmbientDrone() {
+      if (!this.ctx || this.droneStarted) return;
+      this.droneStarted = true;
+      const now = this.ctx.currentTime;
+
+      // Low-pass filtered underwater noise
+      const bufSize = this.ctx.sampleRate * 2;
+      const noiseBuf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      let lastOut = 0;
+      for (let i = 0; i < bufSize; i++) {
+        const white = Math.random() * 2 - 1;
+        data[i] = (lastOut + 0.02 * white) / 1.02;
+        lastOut = data[i];
+        data[i] *= 2.8;
+      }
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = noiseBuf;
+      noise.loop = true;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 180;
+
+      const nGain = this.ctx.createGain();
+      nGain.gain.value = 0.22;
+
+      noise.connect(filter);
+      filter.connect(nGain);
+      nGain.connect(this.master);
+      noise.start(now);
+
+      // Sub-bass resonant oscillators
+      [52, 52.7].forEach(freq => {
+        const osc = this.ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        const oGain = this.ctx.createGain();
+        oGain.gain.value = 0.06;
+        osc.connect(oGain);
+        oGain.connect(this.master);
+        osc.start(now);
+      });
+    }
+
+    playSonar() {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+
+      // Primary ping + 2 echoes
+      [0, 0.42, 0.85].forEach((delay, idx) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        const baseFreq = 1380 - idx * 35;
+        osc.frequency.setValueAtTime(baseFreq, now + delay);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.94, now + delay + 0.55);
+
+        const amp = 0.28 * Math.pow(0.42, idx);
+        gain.gain.setValueAtTime(0.0001, now + delay);
+        gain.gain.linearRampToValueAtTime(amp, now + delay + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + 0.75);
+
+        osc.connect(gain);
+        gain.connect(this.master);
+        osc.start(now + delay);
+        osc.stop(now + delay + 0.78);
+      });
+    }
+
+    playPearl(combo) {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66];
+      const baseIdx = Math.min(combo - 1, scale.length - 1);
+      const freqs = [scale[baseIdx], scale[Math.min(baseIdx + 2, scale.length - 1)] * 1.5];
+
+      freqs.forEach((f, i) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = i === 0 ? 'sine' : 'triangle';
+        osc.frequency.setValueAtTime(f, now + i * 0.055);
+        gain.gain.setValueAtTime(0.0001, now + i * 0.055);
+        gain.gain.linearRampToValueAtTime(0.2 / (i + 1), now + i * 0.055 + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.055 + 0.38);
+        osc.connect(gain);
+        gain.connect(this.master);
+        osc.start(now + i * 0.055);
+        osc.stop(now + i * 0.055 + 0.4);
+      });
+    }
+
+    playWhoosh() {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      if (now - this.lastWhoosh < 0.65) return;
+      this.lastWhoosh = now;
+
+      const bufSize = Math.floor(this.ctx.sampleRate * 0.5);
+      const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) d[i] = Math.random() * 2 - 1;
+
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.Q.value = 3.0;
+      bp.frequency.setValueAtTime(220, now);
+      bp.frequency.exponentialRampToValueAtTime(750, now + 0.22);
+      bp.frequency.exponentialRampToValueAtTime(180, now + 0.48);
+
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.24, now + 0.14);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(this.master);
+      src.start(now);
+    }
+
+    playHit() {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+
+      // Low hull thud
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(140, now);
+      osc.frequency.exponentialRampToValueAtTime(36, now + 0.32);
+      g.gain.setValueAtTime(0.35, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 420;
+
+      osc.connect(lp);
+      lp.connect(g);
+      g.connect(this.master);
+      osc.start(now);
+      osc.stop(now + 0.36);
+
+      // Electric jellyfish buzz
+      const buzz = this.ctx.createOscillator();
+      const bg = this.ctx.createGain();
+      buzz.type = 'square';
+      buzz.frequency.setValueAtTime(310, now);
+      buzz.frequency.linearRampToValueAtTime(190, now + 0.22);
+      bg.gain.setValueAtTime(0.1, now);
+      bg.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      buzz.connect(bg);
+      bg.connect(this.master);
+      buzz.start(now);
+      buzz.stop(now + 0.25);
+    }
+  }
+
+  const audio = new SoundEngine();
+
+  /* ============================================================================
+   * 3. CUSTOM 3D VECTOR & MATRIX MATH (NO EXTERNAL LIBRARIES)
+   * ========================================================================== */
+  const Mat4 = {
+    create() {
+      const m = new Float32Array(16);
+      m[0] = m[5] = m[10] = m[15] = 1;
+      return m;
+    },
+    perspective(out, fovy, aspect, near, far) {
+      const f = 1.0 / Math.tan(fovy / 2);
+      const nf = 1 / (near - far);
+      out.fill(0);
+      out[0] = f / aspect;
+      out[5] = f;
+      out[10] = (far + near) * nf;
+      out[11] = -1;
+      out[14] = 2 * far * near * nf;
+      return out;
+    },
+    lookAt(out, eye, center, up) {
+      let zx = eye[0] - center[0], zy = eye[1] - center[1], zz = eye[2] - center[2];
+      let len = Math.hypot(zx, zy, zz) || 1;
+      zx /= len; zy /= len; zz /= len;
+
+      let xx = up[1] * zz - up[2] * zy;
+      let xy = up[2] * zx - up[0] * zz;
+      let xz = up[0] * zy - up[1] * zx;
+      len = Math.hypot(xx, xy, xz) || 1;
+      xx /= len; xy /= len; xz /= len;
+
+      const yx = zy * xz - zz * xy;
+      const yy = zz * xx - zx * xz;
+      const yz = zx * xy - zy * xx;
+
+      out[0] = xx; out[1] = yx; out[2] = zx; out[3] = 0;
+      out[4] = xy; out[5] = yy; out[6] = zy; out[7] = 0;
+      out[8] = xz; out[9] = yz; out[10] = zz; out[11] = 0;
+      out[12] = -(xx * eye[0] + xy * eye[1] + xz * eye[2]);
+      out[13] = -(yx * eye[0] + yy * eye[1] + yz * eye[2]);
+      out[14] = -(zx * eye[0] + zy * eye[1] + zz * eye[2]);
+      out[15] = 1;
+      return out;
+    },
+    multiply(out, a, b) {
+      const r = new Float32Array(16);
+      for (let i = 0; i < 4; i++) {
+        const b0 = b[i * 4], b1 = b[i * 4 + 1], b2 = b[i * 4 + 2], b3 = b[i * 4 + 3];
+        r[i * 4]     = a[0] * b0 + a[4] * b1 + a[8]  * b2 + a[12] * b3;
+        r[i * 4 + 1] = a[1] * b0 + a[5] * b1 + a[9]  * b2 + a[13] * b3;
+        r[i * 4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+        r[i * 4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+      }
+      out.set(r);
+      return out;
+    },
+    fromTRS(out, tx, ty, tz, rx, ry, rz, sx, sy, sz) {
+      const cx = Math.cos(rx), sxr = Math.sin(rx);
+      const cy = Math.cos(ry), syr = Math.sin(ry);
+      const cz = Math.cos(rz), szr = Math.sin(rz);
+
+      // Rotation Z * Y * X
+      const r00 = cy * cz;
+      const r01 = cz * sxr * syr - cx * szr;
+      const r02 = cx * cz * syr + sxr * szr;
+      const r10 = cy * szr;
+      const r11 = cx * cz + sxr * syr * szr;
+      const r12 = cx * syr * szr - cz * sxr;
+      const r20 = -syr;
+      const r21 = cy * sxr;
+      const r22 = cx * cy;
+
+      out[0] = r00 * sx; out[1] = r10 * sx; out[2] = r20 * sx; out[3] = 0;
+      out[4] = r01 * sy; out[5] = r11 * sy; out[6] = r21 * sy; out[7] = 0;
+      out[8] = r02 * sz; out[9] = r12 * sz; out[10] = r22 * sz; out[11] = 0;
+      out[12] = tx;      out[13] = ty;      out[14] = tz;       out[15] = 1;
+      return out;
+    }
+  };
+
+  /* ============================================================================
+   * 4. WEBGL INITIALIZATION & CUSTOM GLSL SHADERS
+   * ========================================================================== */
+  const canvas = document.getElementById('glCanvas');
+  const gl = canvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' })
+          || canvas.getContext('experimental-webgl');
+
+  if (!gl) {
+    document.body.innerHTML = '<div style="padding:32px;color:#fff;font-family:sans-serif;text-align:center;">WebGL is not supported on this device/browser.</div>';
+    return;
+  }
+
+  function compileShader(type, src) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      console.error('Shader error:', gl.getShaderInfoLog(s));
+      gl.deleteShader(s);
+      return null;
+    }
+    return s;
+  }
+
+  function createProgram(vsSrc, fsSrc) {
+    const vs = compileShader(gl.VERTEX_SHADER, vsSrc);
+    const fs = compileShader(gl.FRAGMENT_SHADER, fsSrc);
+    const p = gl.createProgram();
+    gl.attachShader(p, vs);
+    gl.attachShader(p, fs);
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      console.error('Program link error:', gl.getProgramInfoLog(p));
+      return null;
+    }
+    return p;
+  }
+
+  // --- CAVE SHADER ---
+  const caveVS = `
+    attribute vec3 aPos;
+    attribute vec3 aNorm;
+    attribute float aBio;
+    uniform mat4 uViewProj;
+    varying vec3 vWorldPos;
+    varying vec3 vNormal;
+    varying float vBio;
+    void main() {
+      vWorldPos = aPos;
+      vNormal = normalize(aNorm);
+      vBio = aBio;
+      gl_Position = uViewProj * vec4(aPos, 1.0);
+    }
+  `;
+
+  const caveFS = `
+    precision mediump float;
+    varying vec3 vWorldPos;
+    varying vec3 vNormal;
+    varying float vBio;
+
+    uniform vec3 uCamPos;
+    uniform vec3 uSubPos;
+    uniform vec3 uHeadDir;
+    uniform float uTime;
+    uniform vec3 uSonarOrigin;
+    uniform float uSonarRadius;
+    uniform float uSonarActive;
+
+    void main() {
+      vec3 N = normalize(vNormal);
+      vec3 toSub = uSubPos - vWorldPos;
+      float distSub = length(toSub);
+      vec3 L = toSub / max(distSub, 0.001);
+
+      // Base abyssal rock color with subtle variation
+      float rockVar = sin(vWorldPos.z * 0.25 + vWorldPos.x * 0.4) * 0.5 + 0.5;
+      vec3 rockCol = mix(vec3(0.03, 0.07, 0.14), vec3(0.06, 0.13, 0.22), rockVar);
+
+      // Submarine ambient point glow
+      float atten = 1.0 / (1.0 + 0.025 * distSub + 0.008 * distSub * distSub);
+      float diff = max(dot(N, L), 0.0);
+      vec3 subLight = vec3(0.25, 0.85, 1.0) * diff * atten * 1.4;
+
+      // Submarine directional headlight cone
+      vec3 fromSub = normalize(vWorldPos - uSubPos);
+      float spotCos = dot(fromSub, normalize(uHeadDir));
+      float spot = smoothstep(0.76, 0.96, spotCos) * exp(-distSub * 0.038);
+      vec3 headLight = vec3(0.75, 0.96, 1.0) * max(dot(N, -fromSub), 0.15) * spot * 1.65;
+
+      // Bioluminescent veins & algae
+      float pulse = 0.65 + 0.35 * sin(uTime * 2.2 + vWorldPos.z * 0.35 + vWorldPos.y * 0.5);
+      vec3 bioColor = mix(vec3(0.05, 0.95, 0.85), vec3(0.65, 0.2, 0.95), sin(vWorldPos.z * 0.08) * 0.5 + 0.5);
+      vec3 bioGlow = bioColor * smoothstep(0.52, 0.92, vBio) * pulse * 0.85;
+
+      // Sonar expanding 3D spherical wave
+      float sDist = distance(vWorldPos, uSonarOrigin);
+      float ringWidth = 4.5;
+      float ring = exp(-pow((sDist - uSonarRadius) / ringWidth, 2.0)) * uSonarActive;
+      float gridLine = smoothstep(0.85, 0.98, abs(sin(vWorldPos.z * 1.2))) * ring * 0.6;
+      vec3 V = normalize(uCamPos - vWorldPos);
+      float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.0);
+      vec3 sonarGlow = vec3(0.15, 0.98, 1.0) * (ring * (0.85 + fresnel * 1.4) + gridLine);
+
+      vec3 col = rockCol * 0.55 + rockCol * (subLight + headLight) + subLight * 0.22 + headLight * 0.25 + bioGlow + sonarGlow;
+
+      // Depth Fog (sonar cuts through fog!)
+      float camDist = length(uCamPos - vWorldPos);
+      float fogFactor = 1.0 - exp(-pow(camDist * 0.022, 1.65));
+      fogFactor = clamp(fogFactor - ring * 0.65, 0.0, 1.0);
+      vec3 fogCol = vec3(0.01, 0.045, 0.10);
+      col = mix(col, fogCol, fogFactor);
+
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `;
+
+  // --- ENTITY SHADER (Submarine, Pearls, Jellyfish, Currents) ---
+  const entityVS = `
+    attribute vec3 aPos;
+    attribute vec3 aNorm;
+    uniform mat4 uModel;
+    uniform mat4 uViewProj;
+    uniform float uTime;
+    uniform float uWobble;
+    varying vec3 vWorldPos;
+    varying vec3 vNormal;
+    void main() {
+      vec3 pos = aPos;
+      if (uWobble > 0.01) {
+        // Organic pulsing & tentacle wave for jellyfish
+        float tentacleMask = smoothstep(0.0, -0.5, pos.y);
+        pos.x += sin(uTime * 4.5 + pos.y * 3.5 + pos.z * 2.0) * 0.18 * tentacleMask * uWobble;
+        pos.z += cos(uTime * 4.0 + pos.y * 3.2 + pos.x * 2.0) * 0.18 * tentacleMask * uWobble;
+        float domePulse = 1.0 + sin(uTime * 3.2) * 0.08 * (1.0 - tentacleMask) * uWobble;
+        pos.xz *= domePulse;
+      }
+      vec4 wp = uModel * vec4(pos, 1.0);
+      vWorldPos = wp.xyz;
+      vNormal = normalize(mat3(uModel) * aNorm);
+      gl_Position = uViewProj * wp;
+    }
+  `;
+
+  const entityFS = `
+    precision mediump float;
+    varying vec3 vWorldPos;
+    varying vec3 vNormal;
+
+    uniform vec3 uCamPos;
+    uniform vec3 uColor;
+    uniform vec3 uEmissive;
+    uniform float uAlpha;
+    uniform float uFresnelPow;
+    uniform vec3 uSonarOrigin;
+    uniform float uSonarRadius;
+    uniform float uSonarActive;
+    uniform vec3 uSonarTint;
+
+    void main() {
+      vec3 N = normalize(vNormal);
+      vec3 V = normalize(uCamPos - vWorldPos);
+      vec3 L = normalize(vec3(0.3, 0.8, -0.5));
+
+      float diff = max(dot(N, L), 0.0) * 0.65 + 0.35;
+      float rim = pow(1.0 - max(dot(N, V), 0.0), uFresnelPow);
+
+      vec3 col = uColor * diff + uEmissive * (0.55 + rim * 1.25);
+
+      // Sonar highlight
+      float sDist = distance(vWorldPos, uSonarOrigin);
+      float ring = exp(-pow((sDist - uSonarRadius) / 5.5, 2.0)) * uSonarActive;
+      col += uSonarTint * ring * (1.1 + rim * 1.4);
+
+      float camDist = length(uCamPos - vWorldPos);
+      float fogFactor = clamp(1.0 - exp(-pow(camDist * 0.022, 1.65)) - ring * 0.75, 0.0, 1.0);
+      vec3 fogCol = vec3(0.01, 0.045, 0.10);
+      col = mix(col, fogCol, fogFactor * (uAlpha > 0.9 ? 1.0 : 0.45));
+
+      gl_FragColor = vec4(col, uAlpha);
+    }
+  `;
+
+  // --- PARTICLE SHADER (Bubbles, Plankton, Sparkles, Current Streams) ---
+  const partVS = `
+    attribute vec3 aPos;
+    attribute vec3 aCol;
+    attribute float aSize;
+    uniform mat4 uViewProj;
+    uniform float uScale;
+    varying vec3 vCol;
+    void main() {
+      vCol = aCol;
+      vec4 clip = uViewProj * vec4(aPos, 1.0);
+      gl_Position = clip;
+      gl_PointSize = clamp((aSize * uScale) / max(clip.w, 0.5), 1.5, 42.0);
+    }
+  `;
+
+  const partFS = `
+    precision mediump float;
+    varying vec3 vCol;
+    void main() {
+      vec2 c = gl_PointCoord - vec2(0.5);
+      float d = length(c);
+      if (d > 0.5) discard;
+      float alpha = smoothstep(0.5, 0.05, d);
+      gl_FragColor = vec4(vCol, alpha * 0.85);
+    }
+  `;
+
+  const caveProg = createProgram(caveVS, caveFS);
+  const entProg = createProgram(entityVS, entityFS);
+  const partProg = createProgram(partVS, partFS);
+
+  function getLocs(prog, attrs, uniforms) {
+    const loc = { a: {}, u: {} };
+    attrs.forEach(n => loc.a[n] = gl.getAttribLocation(prog, n));
+    uniforms.forEach(n => loc.u[n] = gl.getUniformLocation(prog, n));
+    return loc;
+  }
+
+  const caveLoc = getLocs(caveProg, ['aPos', 'aNorm', 'aBio'], ['uViewProj', 'uCamPos', 'uSubPos', 'uHeadDir', 'uTime', 'uSonarOrigin', 'uSonarRadius', 'uSonarActive']);
+  const entLoc = getLocs(entProg, ['aPos', 'aNorm'], ['uModel', 'uViewProj', 'uTime', 'uWobble', 'uCamPos', 'uColor', 'uEmissive', 'uAlpha', 'uFresnelPow', 'uSonarOrigin', 'uSonarRadius', 'uSonarActive', 'uSonarTint']);
+  const partLoc = getLocs(partProg, ['aPos', 'aCol', 'aSize'], ['uViewProj', 'uScale']);
+
+  /* ============================================================================
+   * 5. PROCEDURAL 3D GEOMETRY BUILDERS
+   * ========================================================================== */
+  function createMesh(positions, normals, indices) {
+    const posBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(positions), gl.STATIC_DRAW);
+
+    const normBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, normBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(normals), gl.STATIC_DRAW);
+
+    const idxBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices), gl.STATIC_DRAW);
+
+    return { posBuf, normBuf, idxBuf, count: indices.length };
+  }
+
+  // UV Sphere (for pearls, submarine hull, cockpit)
+  function buildSphere(rx, ry, rz, latBands, lonBands, yOffset = 0, maxLatFrac = 1.0) {
+    const pos = [], norm = [], idx = [];
+    for (let lat = 0; lat <= latBands; lat++) {
+      const theta = (lat * Math.PI * maxLatFrac) / latBands;
+      const sinT = Math.sin(theta), cosT = Math.cos(theta);
+      for (let lon = 0; lon <= lonBands; lon++) {
+        const phi = (lon * 2 * Math.PI) / lonBands;
+        const x = Math.cos(phi) * sinT;
+        const y = cosT;
+        const z = Math.sin(phi) * sinT;
+        pos.push(x * rx, y * ry + yOffset, z * rz);
+        norm.push(x / rx, y / ry, z / rz);
+      }
+    }
+    for (let lat = 0; lat < latBands; lat++) {
+      for (let lon = 0; lon < lonBands; lon++) {
+        const a = lat * (lonBands + 1) + lon;
+        const b = a + lonBands + 1;
+        idx.push(a, b, a + 1, b, b + 1, a + 1);
+      }
+    }
+    return { pos, norm, idx };
+  }
+
+  // Torus Ring (for underwater currents)
+  function buildTorus(majorR, minorR, majorSeg, minorSeg) {
+    const pos = [], norm = [], idx = [];
+    for (let i = 0; i <= majorSeg; i++) {
+      const u = (i / majorSeg) * Math.PI * 2;
+      const cu = Math.cos(u), su = Math.sin(u);
+      for (let j = 0; j <= minorSeg; j++) {
+        const v = (j / minorSeg) * Math.PI * 2;
+        const cv = Math.cos(v), sv = Math.sin(v);
+        const r = majorR + minorR * cv;
+        pos.push(r * cu, r * su, minorR * sv);
+        norm.push(cu * cv, su * cv, sv);
+      }
+    }
+    for (let i = 0; i < majorSeg; i++) {
+      for (let j = 0; j < minorSeg; j++) {
+        const a = i * (minorSeg + 1) + j;
+        const b = a + minorSeg + 1;
+        idx.push(a, b, a + 1, b, b + 1, a + 1);
+      }
+    }
+    return createMesh(pos, norm, idx);
+  }
+
+  // Open Cone (for submarine headlight beam)
+  function buildCone(radius, length, segs) {
+    const pos = [0, 0, 0], norm = [0, 1, 0], idx = [];
+    for (let i = 0; i <= segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      pos.push(ca * radius, sa * radius, length);
+      norm.push(ca, sa, -0.3);
+    }
+    for (let i = 1; i <= segs; i++) {
+      idx.push(0, i, i + 1);
+    }
+    return createMesh(pos, norm, idx);
+  }
+
+  // Jellyfish (Translucent dome + 6 procedural waving tentacles)
+  function buildJellyfishMesh() {
+    const dome = buildSphere(0.95, 0.72, 0.95, 10, 14, 0.1, 0.58);
+    const pos = dome.pos.slice(), norm = dome.norm.slice(), idx = dome.idx.slice();
+
+    const tentacleCount = 6;
+    const tSegs = 8;
+    for (let t = 0; t < tentacleCount; t++) {
+      const ang = (t / tentacleCount) * Math.PI * 2;
+      const bx = Math.cos(ang) * 0.45;
+      const bz = Math.sin(ang) * 0.45;
+      const baseV = pos.length / 3;
+      const w = 0.07;
+      for (let s = 0; s <= tSegs; s++) {
+        const frac = s / tSegs;
+        const y = -0.05 - frac * 1.65;
+        const taper = 1.0 - frac * 0.65;
+        pos.push(bx - w * taper, y, bz, bx + w * taper, y, bz);
+        norm.push(Math.cos(ang), 0, Math.sin(ang), Math.cos(ang), 0, Math.sin(ang));
+      }
+      for (let s = 0; s < tSegs; s++) {
+        const a = baseV + s * 2;
+        idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+      }
+    }
+    return createMesh(pos, norm, idx);
+  }
+
+  // Submarine Hull (Ellipsoid + fins + conning tower)
+  function buildSubHullMesh() {
+    const hull = buildSphere(0.52, 0.44, 1.15, 12, 16, 0, 1.0);
+    const pos = hull.pos.slice(), norm = hull.norm.slice(), idx = hull.idx.slice();
+    // Conning tower
+    const tower = buildSphere(0.2, 0.34, 0.36, 8, 10, 0.34, 1.0);
+    const off = pos.length / 3;
+    for (let i = 0; i < tower.pos.length; i++) pos.push(tower.pos[i]);
+    for (let i = 0; i < tower.norm.length; i++) norm.push(tower.norm[i]);
+    for (let i = 0; i < tower.idx.length; i++) idx.push(tower.idx[i] + off);
+    return createMesh(pos, norm, idx);
+  }
+
+  const meshes = {
+    subHull: buildSubHullMesh(),
+    subDome: (() => { const s = buildSphere(0.36, 0.32, 0.42, 10, 14, 0.08, 1.0); return createMesh(s.pos, s.norm, s.idx); })(),
+    subProp: (() => { const s = buildSphere(0.32, 0.08, 0.06, 6, 8, 0, 1.0); return createMesh(s.pos, s.norm, s.idx); })(),
+    pearl: (() => { const s = buildSphere(0.42, 0.42, 0.42, 10, 14, 0, 1.0); return createMesh(s.pos, s.norm, s.idx); })(),
+    jelly: buildJellyfishMesh(),
+    currentRing: buildTorus(2.2, 0.14, 22, 8),
+    headlightCone: buildCone(2.6, 13.5, 16)
+  };
+
+  /* ============================================================================
+   * 6. PROCEDURAL ENDLESS BIOLUMINESCENT CAVE TUNNEL
+   * ========================================================================== */
+  const RING_STEP = 2.1;
+  const BASE_RADIUS = 6.8;
+
+  // Smooth organic cave centerline
+  function caveCenter(z) {
+    return {
+      x: Math.sin(z * 0.032) * 5.2 + Math.cos(z * 0.017) * 3.1,
+      y: Math.cos(z * 0.026) * 3.6 + Math.sin(z * 0.043) * 1.8
+    };
+  }
+
+  function caveNoise(angle, z) {
+    const n1 = Math.sin(angle * 3.0 + z * 0.11) * 0.95;
+    const n2 = Math.cos(angle * 5.0 - z * 0.17) * 0.55;
+    const n3 = Math.sin(angle * 8.0 + z * 0.29) * 0.28;
+    const n4 = Math.cos(angle * 2.0 + z * 0.06) * 0.65;
+    return n1 + n2 + n3 + n4;
+  }
+
+  const caveBuffers = {
+    pos: gl.createBuffer(),
+    norm: gl.createBuffer(),
+    bio: gl.createBuffer(),
+    idx: gl.createBuffer(),
+    indexCount: 0,
+    lastRingIdx: -99999,
+    rings: 56,
+    segs: 22
+  };
+
+  function rebuildCaveGeometry(startRingIdx) {
+    const RINGS = caveBuffers.rings;
+    const SEGS = caveBuffers.segs;
+    const vertCount = RINGS * (SEGS + 1);
+    const pos = new Float32Array(vertCount * 3);
+    const norm = new Float32Array(vertCount * 3);
+    const bio = new Float32Array(vertCount);
+    const idx = new Uint16Array((RINGS - 1) * SEGS * 6);
+
+    for (let r = 0; r < RINGS; r++) {
+      const ringIdx = startRingIdx + r;
+      const z = ringIdx * RING_STEP;
+      const c = caveCenter(z);
+
+      for (let s = 0; s <= SEGS; s++) {
+        const angle = (s / SEGS) * Math.PI * 2;
+        const disp = caveNoise(angle, z);
+        const rad = BASE_RADIUS + disp;
+        const ca = Math.cos(angle), sa = Math.sin(angle);
+
+        const vi = r * (SEGS + 1) + s;
+        pos[vi * 3]     = c.x + ca * rad;
+        pos[vi * 3 + 1] = c.y + sa * rad;
+        pos[vi * 3 + 2] = z;
+
+        // Approximate inward-facing normal perturbed by noise gradient
+        const dA = (caveNoise(angle + 0.08, z) - disp) / 0.08;
+        const dZ = (caveNoise(angle, z + 0.25) - disp) / 0.25;
+        let nx = -ca - sa * (dA / rad);
+        let ny = -sa + ca * (dA / rad);
+        let nz = dZ * 0.65;
+        const nLen = Math.hypot(nx, ny, nz) || 1;
+        norm[vi * 3]     = nx / nLen;
+        norm[vi * 3 + 1] = ny / nLen;
+        norm[vi * 3 + 2] = nz / nLen;
+
+        // Bioluminescent veins in crevices/ridges
+        bio[vi] = Math.sin(angle * 4.0 + z * 0.22) * 0.5 + 0.5;
+      }
+    }
+
+    let ii = 0;
+    for (let r = 0; r < RINGS - 1; r++) {
+      for (let s = 0; s < SEGS; s++) {
+        const a = r * (SEGS + 1) + s;
+        const b = a + (SEGS + 1);
+        idx[ii++] = a; idx[ii++] = a + 1; idx[ii++] = b;
+        idx[ii++] = a + 1; idx[ii++] = b + 1; idx[ii++] = b;
+      }
+    }
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, caveBuffers.pos);
+    gl.bufferData(gl.ARRAY_BUFFER, pos, gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, caveBuffers.norm);
+    gl.bufferData(gl.ARRAY_BUFFER, norm, gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, caveBuffers.bio);
+    gl.bufferData(gl.ARRAY_BUFFER, bio, gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, caveBuffers.idx);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.DYNAMIC_DRAW);
+    caveBuffers.indexCount = idx.length;
+    caveBuffers.lastRingIdx = startRingIdx;
+  }
+
+  /* ============================================================================
+   * 7. ADAPTIVE QUALITY MANAGER
+   * ========================================================================== */
+  const QUALITY_PRESETS = {
+    low:    { dprMax: 0.75, rings: 38, segs: 14, maxParticles: 110, label: 'LOW' },
+    medium: { dprMax: 1.25, rings: 50, segs: 20, maxParticles: 200, label: 'MED' },
+    high:   { dprMax: 2.0,  rings: 62, segs: 26, maxParticles: 320, label: 'HIGH' }
+  };
+
+  let qualityMode = localStorage.getItem('abyssal_quality') || 'auto';
+  let activeQuality = qualityMode === 'auto' ? 'high' : qualityMode;
+  let fpsAccum = 0, fpsFrames = 0, currentFps = 60, lowFpsStreak = 0, highFpsStreak = 0;
+
+  function applyQuality(qKey) {
+    activeQuality = qKey;
+    const p = QUALITY_PRESETS[qKey];
+    caveBuffers.rings = p.rings;
+    caveBuffers.segs = p.segs;
+    caveBuffers.lastRingIdx = -99999; // Force rebuild
+    resizeCanvas();
+  }
+
+  function setQualityMode(mode) {
+    qualityMode = mode;
+    localStorage.setItem('abyssal_quality', mode);
+    if (mode !== 'auto') applyQuality(mode);
+    document.querySelectorAll('.seg-btn').forEach(b => {
+      b.classList.toggle('active', b.getAttribute('data-q') === mode);
+    });
+  }
+
+  function resizeCanvas() {
+    const p = QUALITY_PRESETS[activeQuality];
+    const dpr = Math.min(window.devicePixelRatio || 1, p.dprMax);
+    const w = Math.max(1, Math.floor(window.innerWidth * dpr));
+    const h = Math.max(1, Math.floor(window.innerHeight * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+      gl.viewport(0, 0, w, h);
+    }
+  }
+  window.addEventListener('resize', resizeCanvas);
+
+  /* ============================================================================
+   * 8. GAME STATE, ENTITIES & PARTICLES
+   * ========================================================================== */
+  const state = {
+    mode: 'start', // 'start' | 'playing' | 'paused' | 'gameover'
+    time: 0,
+    score: 0,
+    best: parseInt(localStorage.getItem('abyssal_best') || '0', 10),
+    pearlsCollected: 0,
+    combo: 1,
+    comboTimer: 0,
+    hull: 3,
+    maxHull: 3,
+    invulnTimer: 0,
+    sub: {
+      z: 0,
+      offX: 0,
+      offY: 0,
+      vx: 0,
+      vy: 0,
+      speed: 13.5,
+      roll: 0,
+      pitch: 0,
+      propAngle: 0
+    },
+    sonar: {
+      origin: [0, 0, 0],
+      radius: 0,
+      active: 0,
+      cooldown: 0,
+      maxCooldown: 3.2
+    },
+    pearls: [],
+    jellies: [],
+    currents: [],
+    nextSpawnZ: 24
+  };
+
+  // Dynamic Particle System
+  const particles = [];
+  const partPosBuf = gl.createBuffer();
+  const partColBuf = gl.createBuffer();
+  const partSizeBuf = gl.createBuffer();
+
+  function spawnParticle(x, y, z, vx, vy, vz, r, g, b, size, life) {
+    const maxP = QUALITY_PRESETS[activeQuality].maxParticles;
+    if (particles.length >= maxP) return;
+    particles.push({ x, y, z, vx, vy, vz, r, g, b, size, life, maxLife: life });
+  }
+
+  function spawnEntitiesUpTo(targetZ) {
+    while (state.nextSpawnZ < targetZ) {
+      const z = state.nextSpawnZ;
+      const c = caveCenter(z);
+      const roll = Math.random();
+
+      if (roll < 0.55) {
+        // Spawn Pearl (or pair)
+        const ang = Math.random() * Math.PI * 2;
+        const rad = Math.random() * 3.2;
+        state.pearls.push({
+          x: c.x + Math.cos(ang) * rad,
+          y: c.y + Math.sin(ang) * rad,
+          z,
+          phase: Math.random() * Math.PI * 2,
+          collected: false
+        });
+      } else if (roll < 0.83) {
+        // Spawn Bioluminescent Jellyfish
+        const ang = Math.random() * Math.PI * 2;
+        const rad = Math.random() * 2.8;
+        state.jellies.push({
+          baseX: c.x + Math.cos(ang) * rad,
+          baseY: c.y + Math.sin(ang) * rad,
+          x: c.x + Math.cos(ang) * rad,
+          y: c.y + Math.sin(ang) * rad,
+          z,
+          driftAmp: 0.9 + Math.random() * 1.1,
+          driftSpeed: 1.0 + Math.random() * 1.2,
+          phase: Math.random() * Math.PI * 2,
+          hit: false
+        });
+      } else {
+        // Spawn Underwater Current Vortex
+        const forceAng = Math.random() * Math.PI * 2;
+        state.currents.push({
+          x: c.x + (Math.random() - 0.5) * 2.5,
+          y: c.y + (Math.random() - 0.5) * 2.5,
+          z,
+          fx: Math.cos(forceAng) * 14.0,
+          fy: Math.sin(forceAng) * 14.0,
+          rot: Math.random() * Math.PI * 2
+        });
+      }
+
+      const spacing = Math.max(6.5, 11.5 - state.sub.z * 0.004);
+      state.nextSpawnZ += spacing + Math.random() * 4.5;
+    }
+  }
+
+  function resetGame() {
+    state.score = 0;
+    state.pearlsCollected = 0;
+    state.combo = 1;
+    state.comboTimer = 0;
+    state.hull = state.maxHull;
+    state.invulnTimer = 0;
+    state.sub.z = 0;
+    state.sub.offX = 0;
+    state.sub.offY = 0;
+    state.sub.vx = 0;
+    state.sub.vy = 0;
+    state.sub.speed = 13.5;
+    state.sub.roll = 0;
+    state.sub.pitch = 0;
+    state.sonar.active = 0;
+    state.sonar.cooldown = 0;
+    state.pearls = [];
+    state.jellies = [];
+    state.currents = [];
+    state.nextSpawnZ = 22;
+    particles.length = 0;
+    caveBuffers.lastRingIdx = -99999;
+    spawnEntitiesUpTo(130);
+    updateHUD();
+  }
+
+  /* ============================================================================
+   * 9. INPUT HANDLING (KEYBOARD + MOBILE VIRTUAL JOYSTICK)
+   * ========================================================================== */
+  const keys = {};
+  const joy = { active: false, id: null, startX: 0, startY: 0, dx: 0, dy: 0 };
+
+  window.addEventListener('keydown', e => {
+    keys[e.code] = true;
+    audio.init();
+    if (state.mode === 'playing') {
+      if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        e.preventDefault();
+        triggerSonar();
+      } else if (e.code === 'KeyP' || e.code === 'Escape') {
+        setPaused(true);
+      }
+    } else if (state.mode === 'paused' && (e.code === 'KeyP' || e.code === 'Escape')) {
+      setPaused(false);
+    }
+    if (e.code === 'KeyM') {
+      audio.setMuted(!audio.muted);
+      updateMuteUI();
+    }
+  });
+  window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+  const joyZone = document.getElementById('joystickZone');
+  const joyBase = document.getElementById('joyBase');
+  const joyThumb = document.getElementById('joyThumb');
+  const MAX_JOY_R = 44;
+
+  joyZone.addEventListener('touchstart', e => {
+    e.preventDefault();
+    audio.init();
+    if (joy.active) return;
+    const t = e.changedTouches[0];
+    joy.active = true;
+    joy.id = t.identifier;
+    joy.startX = t.clientX;
+    joy.startY = t.clientY;
+    joy.dx = 0;
+    joy.dy = 0;
+    joyBase.style.left = t.clientX + 'px';
+    joyBase.style.top = t.clientY + 'px';
+    joyBase.style.bottom = 'auto';
+    joyBase.style.opacity = '0.9';
+    joyThumb.style.transform = 'translate(-50%, -50%)';
+  }, { passive: false });
+
+  joyZone.addEventListener('touchmove', e => {
+    e.preventDefault();
+    if (!joy.active) return;
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const t = e.changedTouches[i];
+      if (t.identifier === joy.id) {
+        let rx = t.clientX - joy.startX;
+        let ry = t.clientY - joy.startY;
+        const dist = Math.hypot(rx, ry);
+        if (dist > MAX_JOY_R) {
+          rx = (rx / dist) * MAX_JOY_R;
+          ry = (ry / dist) * MAX_JOY_R;
+        }
+        joy.dx = rx / MAX_JOY_R;
+        joy.dy = ry / MAX_JOY_R;
+        joyThumb.style.transform = `translate(calc(-50% + ${rx}px), calc(-50% + ${ry}px))`;
+      }
+    }
+  }, { passive: false });
+
+  function endJoy(e) {
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      if (e.changedTouches[i].identifier === joy.id) {
+        joy.active = false;
+        joy.id = null;
+        joy.dx = 0;
+        joy.dy = 0;
+        joyBase.style.opacity = '0.4';
+        joyThumb.style.transform = 'translate(-50%, -50%)';
+      }
+    }
+  }
+  joyZone.addEventListener('touchend', endJoy);
+  joyZone.addEventListener('touchcancel', endJoy);
+
+  function triggerSonar() {
+    if (state.mode !== 'playing' || state.sonar.cooldown > 0) return;
+    const c = caveCenter(state.sub.z);
+    state.sonar.origin = [c.x + state.sub.offX, c.y + state.sub.offY, state.sub.z];
+    state.sonar.radius = 0.5;
+    state.sonar.active = 1.0;
+    state.sonar.cooldown = state.sonar.maxCooldown;
+    audio.playSonar();
+  }
+
+  /* ============================================================================
+   * 10. UI CONTROLS & HUD UPDATES
+   * ========================================================================== */
+  const hudEl = document.getElementById('hud');
+  const touchEl = document.getElementById('touchControls');
+  const startOverlay = document.getElementById('startOverlay');
+  const pauseOverlay = document.getElementById('pauseOverlay');
+  const gameOverOverlay = document.getElementById('gameOverOverlay');
+  const damageFlash = document.getElementById('damageFlash');
+  const touchSonarBtn = document.getElementById('touchSonarBtn');
+
+  const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+
+  function updateMuteUI() {
+    const dict = I18N[currentLang];
+    const icon = audio.muted ? '🔇' : '🔊';
+    const label = audio.muted ? dict.soundOff : dict.soundOn;
+    document.getElementById('hudMuteBtn').textContent = icon;
+    document.getElementById('startMuteBtn').innerHTML = `${icon} <span>${label}</span>`;
+    document.getElementById('pauseMuteBtn').innerHTML = `${icon} <span>${label}</span>`;
+  }
+
+  function updateHUD() {
+    document.getElementById('hudScore').textContent = Math.floor(state.score);
+    document.getElementById('hudBest').textContent = state.best;
+    document.getElementById('startBest').textContent = state.best;
+    document.getElementById('hudDepth').textContent = Math.floor(state.sub.z * 0.5) + 'm';
+
+    const comboEl = document.getElementById('comboBadge');
+    if (state.combo > 1) {
+      comboEl.style.display = 'inline-block';
+      comboEl.textContent = 'x' + state.combo;
+    } else {
+      comboEl.style.display = 'none';
+    }
+
+    // Hull hearts
+    const hullEl = document.getElementById('hudHull');
+    hullEl.innerHTML = '';
+    for (let i = 0; i < state.maxHull; i++) {
+      const lost = i >= state.hull ? ' lost' : '';
+      hullEl.innerHTML += `<svg class="heart${lost}" viewBox="0 0 24 24" fill="#38f2ff"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`;
+    }
+
+    // Sonar bar
+    const readyFrac = 1 - Math.max(0, state.sonar.cooldown / state.sonar.maxCooldown);
+    document.getElementById('sonarBarFill').style.width = (readyFrac * 100) + '%';
+    touchSonarBtn.classList.toggle('cooldown', state.sonar.cooldown > 0);
+  }
+
+  function startGame() {
+    audio.init();
+    resetGame();
+    state.mode = 'playing';
+    startOverlay.classList.add('hidden');
+    pauseOverlay.classList.add('hidden');
+    gameOverOverlay.classList.add('hidden');
+    hudEl.style.display = 'flex';
+    touchEl.style.display = isTouchDevice ? 'block' : 'none';
+    triggerSonar();
+  }
+
+  function setPaused(p) {
+    if (state.mode !== 'playing' && state.mode !== 'paused') return;
+    state.mode = p ? 'paused' : 'playing';
+    pauseOverlay.classList.toggle('hidden', !p);
+  }
+
+  function triggerGameOver() {
+    state.mode = 'gameover';
+    const finalScore = Math.floor(state.score);
+    let isNewBest = false;
+    if (finalScore > state.best) {
+      state.best = finalScore;
+      localStorage.setItem('abyssal_best', String(state.best));
+      isNewBest = true;
+    }
+    document.getElementById('goScore').textContent = finalScore;
+    document.getElementById('goBest').textContent = state.best;
+    document.getElementById('goPearls').textContent = state.pearlsCollected;
+    document.getElementById('goDepth').textContent = Math.floor(state.sub.z * 0.5) + 'm';
+    document.getElementById('newBestBanner').style.display = isNewBest ? 'block' : 'none';
+    gameOverOverlay.classList.remove('hidden');
+    touchEl.style.display = 'none';
+  }
+
+  // Button bindings
+  document.getElementById('startBtn').addEventListener('click', startGame);
+  document.getElementById('playAgainBtn').addEventListener('click', startGame);
+  document.getElementById('resumeBtn').addEventListener('click', () => setPaused(false));
+  document.getElementById('restartBtn').addEventListener('click', startGame);
+  document.getElementById('hudPauseBtn').addEventListener('click', () => setPaused(true));
+  document.getElementById('hudSonarPill').addEventListener('click', triggerSonar);
+  touchSonarBtn.addEventListener('touchstart', e => { e.preventDefault(); audio.init(); triggerSonar(); }, { passive: false });
+  touchSonarBtn.addEventListener('click', triggerSonar);
+
+  ['hudMuteBtn', 'startMuteBtn', 'pauseMuteBtn'].forEach(id => {
+    document.getElementById(id).addEventListener('click', () => {
+      audio.init();
+      audio.setMuted(!audio.muted);
+      updateMuteUI();
+    });
+  });
+
+  ['hudLangBtn', 'startLangBtn', 'pauseLangBtn'].forEach(id => {
+    document.getElementById(id).addEventListener('click', toggleLanguage);
+  });
+
+  document.querySelectorAll('.seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => setQualityMode(btn.getAttribute('data-q')));
+  });
+
+  /* ============================================================================
+   * 11. SIMULATION & UPDATE LOOP
+   * ========================================================================== */
+  function update(dt) {
+    state.time += dt;
+
+    // Sonar wave expansion
+    if (state.sonar.active > 0) {
+      state.sonar.radius += dt * 44.0;
+      state.sonar.active = Math.max(0, 1.0 - state.sonar.radius / 95.0);
+    }
+    if (state.sonar.cooldown > 0) {
+      state.sonar.cooldown = Math.max(0, state.sonar.cooldown - dt);
+    }
+
+    // In start screen, cruise gently through the cave as a live 3D background
+    if (state.mode === 'start') {
+      state.sub.z += 7.5 * dt;
+      state.sub.offX = Math.sin(state.time * 0.7) * 1.4;
+      state.sub.offY = Math.cos(state.time * 0.5) * 1.0;
+      state.sub.propAngle += dt * 16;
+      spawnEntitiesUpTo(state.sub.z + 120);
+      return;
+    }
+
+    if (state.mode !== 'playing') return;
+
+    // Steering input
+    let ix = 0, iy = 0;
+    if (keys['KeyA'] || keys['ArrowLeft']) ix -= 1;
+    if (keys['KeyD'] || keys['ArrowRight']) ix += 1;
+    if (keys['KeyW'] || keys['ArrowUp']) iy += 1;
+    if (keys['KeyS'] || keys['ArrowDown']) iy -= 1;
+    if (joy.active) {
+      ix += joy.dx;
+      iy -= joy.dy;
+    }
+    const iLen = Math.hypot(ix, iy);
+    if (iLen > 1) { ix /= iLen; iy /= iLen; }
+
+    // Note: Camera looks toward +Z, so +X is screen-left in right-handed coords; invert ix for intuitive steering
+    const steerForce = 24.0;
+    state.sub.vx += (-ix * steerForce - state.sub.vx * 4.2) * dt;
+    state.sub.vy += (iy * steerForce - state.sub.vy * 4.2) * dt;
+
+    // Speed progression
+    state.sub.speed = Math.min(24.0, 13.5 + state.sub.z * 0.006);
+    state.sub.z += state.sub.speed * dt;
+    state.sub.offX += state.sub.vx * dt;
+    state.sub.offY += state.sub.vy * dt;
+
+    // Keep submarine inside cave walls with soft bounce
+    const maxOff = BASE_RADIUS - 2.1;
+    const offDist = Math.hypot(state.sub.offX, state.sub.offY);
+    if (offDist > maxOff) {
+      state.sub.offX = (state.sub.offX / offDist) * maxOff;
+      state.sub.offY = (state.sub.offY / offDist) * maxOff;
+    }
+
+    // Smooth banking & pitch
+    state.sub.roll += (ix * 0.45 - state.sub.roll) * Math.min(1, dt * 8);
+    state.sub.pitch += (-iy * 0.32 - state.sub.pitch) * Math.min(1, dt * 8);
+    state.sub.propAngle += dt * 24;
+
+    // Distance score & combo decay
+    state.score += dt * 12;
+    if (state.comboTimer > 0) {
+      state.comboTimer -= dt;
+      if (state.comboTimer <= 0) state.combo = 1;
+    }
+    if (state.invulnTimer > 0) state.invulnTimer -= dt;
+
+    const c = caveCenter(state.sub.z);
+    const subX = c.x + state.sub.offX;
+    const subY = c.y + state.sub.offY;
+    const subZ = state.sub.z;
+
+    // Trailing submarine bubbles
+    if (Math.random() < 0.45) {
+      spawnParticle(
+        subX + (Math.random() - 0.5) * 0.3,
+        subY + (Math.random() - 0.5) * 0.3,
+        subZ - 1.1,
+        (Math.random() - 0.5) * 0.6,
+        0.5 + Math.random() * 0.8,
+        -2.0,
+        0.5, 0.95, 1.0,
+        14 + Math.random() * 10,
+        0.9
+      );
+    }
+
+    // Ambient bioluminescent plankton ahead
+    if (Math.random() < 0.35) {
+      const pz = subZ + 12 + Math.random() * 48;
+      const pc = caveCenter(pz);
+      const ang = Math.random() * Math.PI * 2;
+      const r = Math.random() * 4.8;
+      spawnParticle(
+        pc.x + Math.cos(ang) * r,
+        pc.y + Math.sin(ang) * r,
+        pz,
+        (Math.random() - 0.5) * 0.3,
+        (Math.random() - 0.5) * 0.3,
+        0,
+        0.2, 0.95, 0.85,
+        10 + Math.random() * 8,
+        2.5
+      );
+    }
+
+    // Spawn new entities ahead & prune behind
+    spawnEntitiesUpTo(subZ + 125);
+
+    // Pearls collision
+    for (let i = state.pearls.length - 1; i >= 0; i--) {
+      const p = state.pearls[i];
+      if (p.z < subZ - 8 || p.collected) {
+        state.pearls.splice(i, 1);
+        continue;
+      }
+      const py = p.y + Math.sin(state.time * 2.8 + p.phase) * 0.35;
+      const d = Math.hypot(p.x - subX, py - subY, p.z - subZ);
+      if (d < 1.55) {
+        p.collected = true;
+        state.pearlsCollected++;
+        state.score += 100 * state.combo;
+        state.combo = Math.min(8, state.combo + 1);
+        state.comboTimer = 4.5;
+        audio.playPearl(state.combo);
+        // Sparkle burst
+        for (let k = 0; k < 14; k++) {
+          spawnParticle(
+            p.x, py, p.z,
+            (Math.random() - 0.5) * 6,
+            (Math.random() - 0.5) * 6,
+            (Math.random() - 0.5) * 6,
+            1.0, 0.86, 0.4,
+            18 + Math.random() * 10,
+            0.65
+          );
+        }
+      }
+    }
+
+    // Jellyfish movement & collision
+    for (let i = state.jellies.length - 1; i >= 0; i--) {
+      const j = state.jellies[i];
+      if (j.z < subZ - 10) {
+        state.jellies.splice(i, 1);
+        continue;
+      }
+      j.x = j.baseX + Math.sin(state.time * j.driftSpeed + j.phase) * j.driftAmp;
+      j.y = j.baseY + Math.cos(state.time * j.driftSpeed * 0.8 + j.phase) * (j.driftAmp * 0.6);
+
+      if (!j.hit && state.invulnTimer <= 0) {
+        const d = Math.hypot(j.x - subX, j.y - subY, j.z - subZ);
+        if (d < 1.45) {
+          j.hit = true;
+          state.hull--;
+          state.combo = 1;
+          state.invulnTimer = 1.8;
+          audio.playHit();
+          damageFlash.style.opacity = '1';
+          setTimeout(() => { damageFlash.style.opacity = '0'; }, 220);
+          if (state.hull <= 0) {
+            triggerGameOver();
+          }
+        }
+      }
+    }
+
+    // Underwater Currents push
+    for (let i = state.currents.length - 1; i >= 0; i--) {
+      const cur = state.currents[i];
+      if (cur.z < subZ - 10) {
+        state.currents.splice(i, 1);
+        continue;
+      }
+      cur.rot += dt * 2.2;
+      const dz = Math.abs(cur.z - subZ);
+      const dxy = Math.hypot(cur.x - subX, cur.y - subY);
+      if (dz < 2.6 && dxy < 2.8) {
+        state.sub.vx += cur.fx * dt * 2.2;
+        state.sub.vy += cur.fy * dt * 2.2;
+        audio.playWhoosh();
+      }
+    }
+
+    // Update Particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        particles.splice(i, 1);
+        continue;
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+    }
+
+    updateHUD();
+  }
+
+  /* ============================================================================
+   * 12. RENDERING PIPELINE (RAW WEBGL)
+   * ========================================================================== */
+  const projMat = Mat4.create();
+  const viewMat = Mat4.create();
+  const viewProjMat = Mat4.create();
+  const modelMat = Mat4.create();
+
+  function drawEntity(mesh, model, color, emissive, alpha, fresnelPow, wobble, sonarTint) {
+    gl.uniformMatrix4fv(entLoc.u.uModel, false, model);
+    gl.uniform3fv(entLoc.u.uColor, color);
+    gl.uniform3fv(entLoc.u.uEmissive, emissive);
+    gl.uniform1f(entLoc.u.uAlpha, alpha);
+    gl.uniform1f(entLoc.u.uFresnelPow, fresnelPow);
+    gl.uniform1f(entLoc.u.uWobble, wobble);
+    gl.uniform3fv(entLoc.u.uSonarTint, sonarTint);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.posBuf);
+    gl.enableVertexAttribArray(entLoc.a.aPos);
+    gl.vertexAttribPointer(entLoc.a.aPos, 3, gl.FLOAT, false, 0, 0);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.normBuf);
+    gl.enableVertexAttribArray(entLoc.a.aNorm);
+    gl.vertexAttribPointer(entLoc.a.aNorm, 3, gl.FLOAT, false, 0, 0);
+
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.idxBuf);
+    gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+  }
+
+  function render() {
+    gl.clearColor(0.01, 0.045, 0.10, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+
+    const subZ = state.sub.z;
+    const c = caveCenter(subZ);
+    const subPos = [c.x + state.sub.offX, c.y + state.sub.offY, subZ];
+
+    // Rebuild cave rings smoothly as submarine advances
+    const targetRing = Math.floor(subZ / RING_STEP) - 5;
+    if (targetRing !== caveBuffers.lastRingIdx) {
+      rebuildCaveGeometry(targetRing);
+    }
+
+    // Camera follow
+    const camZ = subZ - 5.4;
+    const camC = caveCenter(camZ);
+    const camPos = [
+      camC.x + state.sub.offX * 0.72,
+      camC.y + state.sub.offY * 0.72 + 0.9,
+      camZ
+    ];
+    const lookC = caveCenter(subZ + 12.0);
+    const lookTarget = [
+      lookC.x + state.sub.offX * 0.45,
+      lookC.y + state.sub.offY * 0.45,
+      subZ + 12.0
+    ];
+
+    const aspect = canvas.width / Math.max(1, canvas.height);
+    Mat4.perspective(projMat, Math.PI * 0.38, aspect, 0.2, 160.0);
+    Mat4.lookAt(viewMat, camPos, lookTarget, [Math.sin(state.sub.roll * 0.25), Math.cos(state.sub.roll * 0.25), 0]);
+    Mat4.multiply(viewProjMat, projMat, viewMat);
+
+    // 1. DRAW PROCEDURAL CAVE
+    gl.useProgram(caveProg);
+    gl.uniformMatrix4fv(caveLoc.u.uViewProj, false, viewProjMat);
+    gl.uniform3fv(caveLoc.u.uCamPos, camPos);
+    gl.uniform3fv(caveLoc.u.uSubPos, subPos);
+    gl.uniform3f(caveLoc.u.uHeadDir, -state.sub.roll * 0.4, state.sub.pitch * 0.5, 1.0);
+    gl.uniform1f(caveLoc.u.uTime, state.time);
+    gl.uniform3fv(caveLoc.u.uSonarOrigin, state.sonar.origin);
+    gl.uniform1f(caveLoc.u.uSonarRadius, state.sonar.radius);
+    gl.uniform1f(caveLoc.u.uSonarActive, state.sonar.active);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, caveBuffers.pos);
+    gl.enableVertexAttribArray(caveLoc.a.aPos);
+    gl.vertexAttribPointer(caveLoc.a.aPos, 3, gl.FLOAT, false, 0, 0);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, caveBuffers.norm);
+    gl.enableVertexAttribArray(caveLoc.a.aNorm);
+    gl.vertexAttribPointer(caveLoc.a.aNorm, 3, gl.FLOAT, false, 0, 0);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, caveBuffers.bio);
+    gl.enableVertexAttribArray(caveLoc.a.aBio);
+    gl.vertexAttribPointer(caveLoc.a.aBio, 1, gl.FLOAT, false, 0, 0);
+
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, caveBuffers.idx);
+    gl.drawElements(gl.TRIANGLES, caveBuffers.indexCount, gl.UNSIGNED_SHORT, 0);
+
+    // 2. DRAW OPAQUE ENTITIES (Submarine & Pearls)
+    gl.useProgram(entProg);
+    gl.uniformMatrix4fv(entLoc.u.uViewProj, false, viewProjMat);
+    gl.uniform3fv(entLoc.u.uCamPos, camPos);
+    gl.uniform1f(entLoc.u.uTime, state.time);
+    gl.uniform3fv(entLoc.u.uSonarOrigin, state.sonar.origin);
+    gl.uniform1f(entLoc.u.uSonarRadius, state.sonar.radius);
+    gl.uniform1f(entLoc.u.uSonarActive, state.sonar.active);
+
+    // Blink submarine during invulnerability
+    const showSub = state.invulnTimer <= 0 || Math.floor(state.time * 14) % 2 === 0;
+    if (showSub) {
+      // Hull
+      Mat4.fromTRS(modelMat, subPos[0], subPos[1], subPos[2], state.sub.pitch, 0, state.sub.roll, 1, 1, 1);
+      drawEntity(meshes.subHull, modelMat, [0.95, 0.72, 0.18], [0.15, 0.35, 0.45], 1.0, 2.2, 0.0, [0.2, 1.0, 1.0]);
+      // Glowing Cockpit Dome
+      Mat4.fromTRS(modelMat, subPos[0], subPos[1] + 0.06, subPos[2] + 0.62, state.sub.pitch, 0, state.sub.roll, 1, 1, 1);
+      drawEntity(meshes.subDome, modelMat, [0.4, 0.95, 1.0], [0.35, 0.92, 1.0], 1.0, 1.6, 0.0, [0.4, 1.0, 1.0]);
+      // Spinning Propeller
+      Mat4.fromTRS(modelMat, subPos[0], subPos[1], subPos[2] - 1.22, state.sub.pitch, 0, state.sub.propAngle, 1, 1, 1);
+      drawEntity(meshes.subProp, modelMat, [0.85, 0.9, 0.95], [0.2, 0.6, 0.8], 1.0, 2.0, 0.0, [0.2, 1.0, 1.0]);
+    }
+
+    // Pearls
+    for (let i = 0; i < state.pearls.length; i++) {
+      const p = state.pearls[i];
+      const py = p.y + Math.sin(state.time * 2.8 + p.phase) * 0.35;
+      Mat4.fromTRS(modelMat, p.x, py, p.z, 0, state.time * 1.5, 0, 1, 1, 1);
+      drawEntity(meshes.pearl, modelMat, [1.0, 0.94, 0.72], [0.95, 0.78, 0.25], 1.0, 1.5, 0.0, [1.0, 0.92, 0.35]);
+    }
+
+    // 3. DRAW TRANSLUCENT ENTITIES (Headlight Beam, Jellyfish, Underwater Currents)
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+    gl.depthMask(false);
+
+    // Headlight beam cone
+    if (showSub) {
+      Mat4.fromTRS(modelMat, subPos[0], subPos[1], subPos[2] + 0.95, state.sub.pitch, 0, state.sub.roll, 1, 1, 1);
+      drawEntity(meshes.headlightCone, modelMat, [0.2, 0.85, 1.0], [0.18, 0.75, 0.95], 0.14, 1.2, 0.0, [0.2, 1.0, 1.0]);
+    }
+
+    // Jellyfish
+    for (let i = 0; i < state.jellies.length; i++) {
+      const j = state.jellies[i];
+      Mat4.fromTRS(modelMat, j.x, j.y, j.z, 0, j.phase, 0, 1, 1, 1);
+      drawEntity(meshes.jelly, modelMat, [0.95, 0.2, 0.65], [0.85, 0.15, 0.85], 0.68, 1.4, 1.0, [1.0, 0.25, 0.75]);
+    }
+
+    // Underwater Current Rings
+    for (let i = 0; i < state.currents.length; i++) {
+      const cur = state.currents[i];
+      Mat4.fromTRS(modelMat, cur.x, cur.y, cur.z, 0, 0, cur.rot, 1, 1, 1);
+      drawEntity(meshes.currentRing, modelMat, [0.15, 0.85, 0.95], [0.1, 0.9, 1.0], 0.55, 1.5, 0.0, [0.2, 1.0, 1.0]);
+    }
+
+    // 4. DRAW PARTICLES (Bubbles, Plankton, Sparkles)
+    if (particles.length > 0) {
+      const n = particles.length;
+      const pPos = new Float32Array(n * 3);
+      const pCol = new Float32Array(n * 3);
+      const pSize = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        const p = particles[i];
+        const fade = p.life / p.maxLife;
+        pPos[i * 3] = p.x; pPos[i * 3 + 1] = p.y; pPos[i * 3 + 2] = p.z;
+        pCol[i * 3] = p.r * fade; pCol[i * 3 + 1] = p.g * fade; pCol[i * 3 + 2] = p.b * fade;
+        pSize[i] = p.size * (0.5 + 0.5 * fade);
+      }
+
+      gl.useProgram(partProg);
+      gl.uniformMatrix4fv(partLoc.u.uViewProj, false, viewProjMat);
+      gl.uniform1f(partLoc.u.uScale, canvas.height * 0.028);
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, partPosBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, pPos, gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(partLoc.a.aPos);
+      gl.vertexAttribPointer(partLoc.a.aPos, 3, gl.FLOAT, false, 0, 0);
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, partColBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, pCol, gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(partLoc.a.aCol);
+      gl.vertexAttribPointer(partLoc.a.aCol, 3, gl.FLOAT, false, 0, 0);
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, partSizeBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, pSize, gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(partLoc.a.aSize);
+      gl.vertexAttribPointer(partLoc.a.aSize, 1, gl.FLOAT, false, 0, 0);
+
+      gl.drawArrays(gl.POINTS, 0, n);
+    }
+
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+  }
+
+  /* ============================================================================
+   * 13. MAIN LOOP WITH CLAMPED DELTA TIME & ADAPTIVE FPS MONITOR
+   * ========================================================================== */
+  let lastTime = performance.now();
+
+  function frame(now) {
+    const rawDt = (now - lastTime) / 1000;
+    lastTime = now;
+    const dt = Math.min(Math.max(rawDt, 0.001), 0.05); // Clamp dt to prevent tab-switch teleports
+
+    // FPS & Adaptive Quality monitor
+    fpsAccum += rawDt;
+    fpsFrames++;
+    if (fpsAccum >= 0.5) {
+      currentFps = Math.round(fpsFrames / fpsAccum);
+      fpsAccum = 0;
+      fpsFrames = 0;
+
+      if (qualityMode === 'auto' && state.mode === 'playing') {
+        if (currentFps < 42) {
+          lowFpsStreak++;
+          highFpsStreak = 0;
+          if (lowFpsStreak >= 4) { // ~2 seconds
+            lowFpsStreak = 0;
+            if (activeQuality === 'high') applyQuality('medium');
+            else if (activeQuality === 'medium') applyQuality('low');
+          }
+        } else if (currentFps >= 56) {
+          highFpsStreak++;
+          lowFpsStreak = 0;
+          if (highFpsStreak >= 6) { // ~3 seconds
+            highFpsStreak = 0;
+            if (activeQuality === 'low') applyQuality('medium');
+            else if (activeQuality === 'medium') applyQuality('high');
+          }
+        } else {
+          lowFpsStreak = 0;
+          highFpsStreak = 0;
+        }
+      }
+      document.getElementById('hudFps').textContent = `${currentFps} FPS · ${QUALITY_PRESETS[activeQuality].label}`;
+    }
+
+    update(dt);
+    render();
+    requestAnimationFrame(frame);
+  }
+
+  // Bootstrap
+  window.onload = () => {
+    setQualityMode(qualityMode);
+    applyQuality(activeQuality);
+    applyLanguage();
+    resetGame();
+    lastTime = performance.now();
+    requestAnimationFrame(frame);
+  };
+})();
+</script>
+<script src="ads.js" async></script></body>
+</html>
